@@ -1,0 +1,1397 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>SPATIAL MIND</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #050a18;
+    color: #cfe9ff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Yu Gothic", sans-serif;
+    -webkit-user-select: none; user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  #app {
+    position: fixed; inset: 0;
+    background:
+      radial-gradient(ellipse at 30% 0%, rgba(40, 90, 180, 0.25), transparent 60%),
+      radial-gradient(ellipse at 70% 100%, rgba(20, 60, 130, 0.25), transparent 60%),
+      linear-gradient(180deg, #060e22 0%, #04081a 100%);
+  }
+  .screen {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    transition: opacity 0.3s;
+  }
+  .screen.hidden { display: none; }
+
+  /* ============ TITLE ============ */
+  #screen-title {
+    align-items: center; justify-content: center;
+    padding: 32px;
+    text-align: center;
+  }
+  .title-cube {
+    width: 180px; height: 180px;
+    margin: 16px 0 32px;
+    position: relative;
+    perspective: 600px;
+  }
+  .title-cube::before {
+    content: '';
+    position: absolute; inset: -40px;
+    background: radial-gradient(circle, rgba(80, 200, 255, 0.3), transparent 70%);
+    filter: blur(20px);
+  }
+  .title-cube canvas { width: 100%; height: 100%; }
+  .title-text {
+    font-size: 44px; font-weight: 800; letter-spacing: 6px;
+    background: linear-gradient(180deg, #88ddff 0%, #3399ee 100%);
+    -webkit-background-clip: text; background-clip: text;
+    color: transparent;
+    text-shadow: 0 0 30px rgba(80, 200, 255, 0.6);
+    margin-bottom: 8px;
+  }
+  .title-sub {
+    font-size: 12px; color: #6699cc; letter-spacing: 4px;
+    margin-bottom: 48px;
+  }
+  .btn {
+    background: linear-gradient(180deg, rgba(40, 100, 180, 0.4), rgba(20, 60, 120, 0.4));
+    border: 1.5px solid rgba(80, 200, 255, 0.5);
+    color: #cfeaff;
+    padding: 14px 36px;
+    font-size: 16px; font-weight: 700; letter-spacing: 3px;
+    border-radius: 10px;
+    min-width: 200px;
+    cursor: pointer;
+    box-shadow: 0 0 14px rgba(60, 160, 240, 0.25), inset 0 0 12px rgba(80, 200, 255, 0.1);
+    transition: transform 0.08s, box-shadow 0.2s;
+  }
+  .btn:active { transform: scale(0.97); box-shadow: 0 0 24px rgba(100, 220, 255, 0.5); }
+  .btn + .btn { margin-top: 12px; }
+  .btn-secondary {
+    background: transparent;
+    border-color: rgba(120, 160, 200, 0.4);
+    color: #88aacc;
+  }
+
+  /* ============ SELECT ============ */
+  #screen-select {
+    padding: 20px;
+  }
+  .select-header {
+    display: flex; align-items: center; gap: 12px;
+    margin-bottom: 16px;
+    padding-top: 20px;
+  }
+  .icon-btn {
+    width: 44px; height: 44px;
+    background: rgba(20, 50, 100, 0.4);
+    border: 1px solid rgba(80, 180, 240, 0.3);
+    border-radius: 10px;
+    color: #cfe9ff; font-size: 22px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+  }
+  .icon-btn:active { background: rgba(40, 90, 160, 0.5); }
+  .select-title {
+    font-size: 20px; font-weight: 700; letter-spacing: 4px;
+    flex: 1; text-align: center;
+    margin-right: 44px;
+  }
+  .stage-list {
+    display: flex; flex-direction: column; gap: 14px;
+    overflow-y: auto;
+    padding: 4px 4px 20px;
+  }
+  .stage-card {
+    background: linear-gradient(135deg, rgba(30, 70, 140, 0.4), rgba(20, 40, 90, 0.4));
+    border: 1.5px solid rgba(80, 180, 240, 0.4);
+    border-radius: 14px;
+    padding: 18px;
+    display: flex; gap: 16px; align-items: center;
+    cursor: pointer;
+    box-shadow: 0 4px 20px rgba(0, 30, 80, 0.4);
+    transition: transform 0.08s, box-shadow 0.2s;
+  }
+  .stage-card:active { transform: scale(0.98); box-shadow: 0 0 24px rgba(100, 200, 255, 0.4); }
+  .stage-card[data-difficulty="hard"] { border-color: rgba(255, 160, 60, 0.5); }
+  .stage-card[data-difficulty="extreme"] { border-color: rgba(220, 100, 220, 0.55); }
+  .stage-num {
+    font-size: 36px; font-weight: 800;
+    color: #80c0ff;
+    min-width: 60px;
+    text-shadow: 0 0 16px rgba(80, 180, 255, 0.6);
+  }
+  .stage-card[data-difficulty="hard"] .stage-num { color: #ffaa55; text-shadow: 0 0 16px rgba(255, 170, 80, 0.6); }
+  .stage-card[data-difficulty="extreme"] .stage-num { color: #d870e0; text-shadow: 0 0 16px rgba(220, 110, 230, 0.7); }
+  .stage-info { flex: 1; }
+  .stage-name { font-size: 22px; font-weight: 700; letter-spacing: 2px; }
+  .stage-sub { font-size: 11px; color: #88aacc; margin-top: 4px; letter-spacing: 1px; }
+  .stage-meta { font-size: 12px; color: #aaccee; margin-top: 8px; display: flex; gap: 12px; }
+  .stage-meta span { background: rgba(0, 0, 0, 0.3); padding: 3px 8px; border-radius: 6px; }
+  .difficulty-tag {
+    font-size: 10px; font-weight: 700; letter-spacing: 2px;
+    padding: 4px 8px; border-radius: 6px;
+    color: #001020;
+  }
+  .difficulty-tag.normal { background: #80c0ff; }
+  .difficulty-tag.hard { background: #ffaa55; }
+  .difficulty-tag.extreme { background: #d870e0; }
+
+  /* ============ GAME ============ */
+  #screen-game {
+    overflow: hidden;
+  }
+  .hud {
+    display: flex; align-items: center; gap: 10px;
+    padding: 12px 14px;
+    background: rgba(0, 0, 0, 0.35);
+    border-bottom: 1px solid rgba(60, 140, 220, 0.2);
+    z-index: 5;
+  }
+  .hud .stage-name { font-size: 14px; font-weight: 700; letter-spacing: 2px; flex: 1; text-align: center; }
+  .hud .timer {
+    font-family: "SF Mono", Menlo, monospace;
+    font-size: 14px; color: #88ccff;
+    background: rgba(0, 0, 0, 0.3);
+    padding: 4px 10px; border-radius: 6px;
+    min-width: 64px; text-align: center;
+  }
+  .hud .icon-btn { width: 36px; height: 36px; font-size: 18px; }
+
+  .hints-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 6px;
+    padding: 8px;
+  }
+  .hint-block {
+    background: linear-gradient(180deg, rgba(20, 50, 100, 0.5), rgba(15, 35, 75, 0.5));
+    border: 1px solid rgba(80, 180, 240, 0.25);
+    border-radius: 8px;
+    padding: 5px;
+    display: flex; flex-direction: column; gap: 3px;
+  }
+  .hint-label {
+    font-size: 9px; font-weight: 700; letter-spacing: 1.5px;
+    color: #88bbee;
+    text-align: center;
+  }
+  .hint-grid {
+    display: grid;
+    gap: 1px;
+    background: rgba(0, 0, 0, 0.4);
+    padding: 1px;
+    border-radius: 4px;
+  }
+  .hint-cell {
+    background: rgba(30, 60, 120, 0.6);
+    color: #aac8ee;
+    font-size: 10px; font-weight: 700;
+    aspect-ratio: 1;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.15s;
+  }
+  .hint-cell.zero { color: #557799; }
+  .hint-cell.satisfied { background: rgba(60, 200, 120, 0.55); color: #f0fff0; }
+  .hint-cell.over { background: rgba(240, 80, 100, 0.6); color: #fff0f0; animation: cellShake 0.2s; }
+  @keyframes cellShake {
+    0%, 100% { transform: translateX(0); }
+    33% { transform: translateX(-1px); }
+    66% { transform: translateX(1px); }
+  }
+
+  #three-container {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    touch-action: none;
+  }
+  #three-container canvas { display: block; }
+  .layer-overlay {
+    position: absolute; top: 8px; left: 8px;
+    background: rgba(0, 0, 0, 0.5);
+    border: 1px solid rgba(80, 180, 240, 0.3);
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 11px;
+    color: #aaccee;
+    pointer-events: none;
+    letter-spacing: 1px;
+  }
+  .layer-overlay b { color: #88ddff; font-size: 14px; }
+
+  .progress-overlay {
+    position: absolute; top: 8px; right: 8px;
+    background: rgba(0, 0, 0, 0.5);
+    border: 1px solid rgba(80, 180, 240, 0.3);
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 10px;
+    color: #88bbee;
+    pointer-events: none;
+    letter-spacing: 1px;
+  }
+  .progress-overlay b { color: #ddffdd; font-size: 12px; }
+
+  .layer-row {
+    display: flex; align-items: center; gap: 12px;
+    padding: 6px 14px;
+    background: rgba(0, 0, 0, 0.3);
+  }
+  .layer-row label {
+    font-size: 11px; letter-spacing: 1.5px;
+    color: #88bbee; min-width: 75px;
+  }
+  .layer-row label b { color: #88ddff; }
+  #layer-slider {
+    flex: 1;
+    -webkit-appearance: none; appearance: none;
+    height: 6px;
+    background: rgba(80, 180, 240, 0.2);
+    border-radius: 3px;
+    outline: none;
+  }
+  #layer-slider::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 22px; height: 22px;
+    background: #66ccff;
+    border-radius: 50%;
+    cursor: pointer;
+    box-shadow: 0 0 12px rgba(80, 200, 255, 0.7);
+  }
+  #layer-slider::-moz-range-thumb {
+    width: 22px; height: 22px;
+    background: #66ccff;
+    border-radius: 50%;
+    border: 0;
+    box-shadow: 0 0 12px rgba(80, 200, 255, 0.7);
+  }
+
+  .axis-row {
+    display: flex; gap: 6px;
+    padding: 0 14px 6px;
+  }
+  .axis-row button {
+    flex: 1;
+    padding: 6px;
+    background: rgba(30, 60, 120, 0.4);
+    border: 1px solid rgba(80, 180, 240, 0.25);
+    border-radius: 6px;
+    color: #aaccee;
+    font-size: 11px; font-weight: 700; letter-spacing: 1px;
+  }
+  .axis-row button.active {
+    background: rgba(80, 200, 255, 0.4);
+    border-color: rgba(120, 220, 255, 0.7);
+    color: #f0faff;
+  }
+
+  .mode-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 56px 56px;
+    gap: 8px;
+    padding: 10px 12px 14px;
+  }
+  .mode-btn, .action-btn {
+    padding: 14px 8px;
+    background: rgba(20, 50, 100, 0.5);
+    border: 1.5px solid rgba(80, 180, 240, 0.3);
+    border-radius: 10px;
+    color: #ddeeff;
+    font-size: 13px; font-weight: 700; letter-spacing: 1.5px;
+    cursor: pointer;
+    transition: transform 0.08s;
+  }
+  .mode-btn:active, .action-btn:active { transform: scale(0.95); }
+  .mode-btn.active[data-mode="place"] {
+    background: linear-gradient(180deg, rgba(50, 180, 255, 0.6), rgba(30, 130, 220, 0.6));
+    border-color: rgba(120, 220, 255, 0.85);
+    color: #ffffff;
+    box-shadow: 0 0 16px rgba(80, 200, 255, 0.55);
+  }
+  .mode-btn.active[data-mode="mark"] {
+    background: linear-gradient(180deg, rgba(255, 100, 130, 0.55), rgba(200, 60, 100, 0.55));
+    border-color: rgba(255, 150, 180, 0.85);
+    color: #ffffff;
+    box-shadow: 0 0 16px rgba(255, 100, 130, 0.5);
+  }
+  .action-btn { font-size: 18px; padding: 14px 0; }
+
+  .cheat-row {
+    display: flex; gap: 8px;
+    padding: 0 12px 10px;
+  }
+  .cheat-btn {
+    flex: 1;
+    padding: 8px;
+    background: linear-gradient(180deg, rgba(220, 100, 220, 0.4), rgba(120, 60, 180, 0.4));
+    border: 1px solid rgba(220, 130, 240, 0.55);
+    border-radius: 8px;
+    color: #ffe0ff;
+    font-size: 11px; font-weight: 700; letter-spacing: 2px;
+  }
+  .cheat-btn:active { transform: scale(0.96); }
+
+  .toast {
+    position: fixed;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%) scale(0.7);
+    background: rgba(180, 80, 220, 0.92);
+    color: #fff;
+    padding: 18px 30px;
+    border-radius: 14px;
+    font-size: 16px; font-weight: 800; letter-spacing: 3px;
+    box-shadow: 0 0 40px rgba(200, 100, 240, 0.7);
+    pointer-events: none;
+    z-index: 100;
+    opacity: 0;
+    transition: opacity 0.18s, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+
+  .help-banner {
+    background: rgba(20, 50, 100, 0.4);
+    border: 1px dashed rgba(80, 180, 240, 0.4);
+    border-radius: 8px;
+    margin: 0 8px 6px;
+    padding: 8px 10px;
+    font-size: 11px;
+    color: #aaccee;
+    line-height: 1.5;
+  }
+  .help-banner b { color: #88ddff; }
+
+  /* ============ CLEAR ============ */
+  #screen-clear {
+    align-items: center; justify-content: center;
+    padding: 32px;
+    text-align: center;
+    background: radial-gradient(circle at center, rgba(80, 200, 255, 0.15), transparent 70%), #050a18;
+  }
+  .clear-burst {
+    position: absolute; inset: 0;
+    background: radial-gradient(circle at center, rgba(255, 220, 100, 0.15), transparent 50%);
+    pointer-events: none;
+  }
+  .clear-title {
+    font-size: 56px; font-weight: 900; letter-spacing: 4px;
+    background: linear-gradient(180deg, #ffe770 0%, #ff9f3c 100%);
+    -webkit-background-clip: text; background-clip: text;
+    color: transparent;
+    text-shadow: 0 0 40px rgba(255, 200, 80, 0.5);
+    margin-bottom: 8px;
+    animation: titlePop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  @keyframes titlePop {
+    0% { transform: scale(0.4); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  .clear-sub { font-size: 14px; color: #88bbee; letter-spacing: 3px; margin-bottom: 32px; }
+  .clear-stats {
+    background: rgba(20, 40, 80, 0.5);
+    border: 1px solid rgba(80, 180, 240, 0.4);
+    border-radius: 14px;
+    padding: 22px 32px;
+    margin-bottom: 32px;
+    min-width: 260px;
+  }
+  .clear-stat-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 8px 0;
+    font-size: 14px;
+  }
+  .clear-stat-row + .clear-stat-row { border-top: 1px solid rgba(80, 180, 240, 0.15); }
+  .clear-stat-row b { color: #88ddff; font-size: 18px; font-family: "SF Mono", Menlo, monospace; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ============== TITLE ============== -->
+  <div id="screen-title" class="screen">
+    <div class="title-cube"><canvas id="title-canvas"></canvas></div>
+    <div class="title-text">SPATIAL MIND</div>
+    <div class="title-sub">3D LOGIC PUZZLE</div>
+    <button class="btn" id="btn-play">PLAY</button>
+    <button class="btn btn-secondary" id="btn-howto">HOW TO PLAY</button>
+  </div>
+
+  <!-- ============== SELECT ============== -->
+  <div id="screen-select" class="screen hidden">
+    <div class="select-header">
+      <button class="icon-btn" data-back="title">←</button>
+      <div class="select-title">SELECT STAGE</div>
+    </div>
+    <div class="stage-list" id="stage-list"></div>
+  </div>
+
+  <!-- ============== GAME ============== -->
+  <div id="screen-game" class="screen hidden">
+    <div class="hud">
+      <button class="icon-btn" data-back="select">←</button>
+      <div class="stage-name" id="game-stage-name">STAGE</div>
+      <div class="timer" id="game-timer">00:00</div>
+    </div>
+    <div class="help-banner">
+      数字 = その向きから見たときの<b>直線上のブロック数</b>。<br>
+      タップで設置／PCは<b>Spaceキー</b>または下の<b>SOLVE</b>で自動クリア。
+    </div>
+    <div class="hints-row">
+      <div class="hint-block">
+        <div class="hint-label">TOP (Y↓)</div>
+        <div class="hint-grid" id="hint-top"></div>
+      </div>
+      <div class="hint-block">
+        <div class="hint-label">FRONT (Z→)</div>
+        <div class="hint-grid" id="hint-front"></div>
+      </div>
+      <div class="hint-block">
+        <div class="hint-label">SIDE (X→)</div>
+        <div class="hint-grid" id="hint-side"></div>
+      </div>
+    </div>
+    <div id="three-container">
+      <div class="layer-overlay">LAYER <b id="overlay-axis">Y</b>: <b id="overlay-layer">0</b></div>
+      <div class="progress-overlay">FILLED <b id="overlay-filled">0</b>/<b id="overlay-target">0</b></div>
+    </div>
+    <div class="axis-row">
+      <button class="axis-btn active" data-axis="y">SLICE Y (HORIZONTAL)</button>
+      <button class="axis-btn" data-axis="x">SLICE X</button>
+      <button class="axis-btn" data-axis="z">SLICE Z</button>
+    </div>
+    <div class="layer-row">
+      <label>LAYER <b id="layer-num">0</b>/<span id="layer-max">3</span></label>
+      <input type="range" id="layer-slider" min="0" max="3" value="0">
+    </div>
+    <div class="mode-row">
+      <button class="mode-btn active" data-mode="place">⬛ PLACE</button>
+      <button class="mode-btn" data-mode="mark">✕ MARK</button>
+      <button class="action-btn" id="btn-undo" title="Undo">↶</button>
+      <button class="action-btn" id="btn-reset" title="Reset">⟲</button>
+    </div>
+    <div class="cheat-row">
+      <button class="cheat-btn" id="btn-solve">⚡ SOLVE (CHEAT)</button>
+      <button class="cheat-btn" id="btn-hint-one">💡 HINT (1 BLOCK)</button>
+    </div>
+  </div>
+
+  <!-- ============== CLEAR ============== -->
+  <div id="screen-clear" class="screen hidden">
+    <div class="clear-burst"></div>
+    <div class="clear-title">COMPLETE!</div>
+    <div class="clear-sub" id="clear-sub">STAGE CLEARED</div>
+    <div class="clear-stats">
+      <div class="clear-stat-row"><span>TIME</span><b id="clear-time">00:00</b></div>
+      <div class="clear-stat-row"><span>MOVES</span><b id="clear-moves">0</b></div>
+      <div class="clear-stat-row"><span>BLOCKS</span><b id="clear-blocks">0</b></div>
+    </div>
+    <button class="btn" id="btn-next">NEXT STAGE</button>
+    <button class="btn btn-secondary" id="btn-menu">STAGE SELECT</button>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script>
+'use strict';
+
+/* =================================================================
+ *  Stage definitions (procedurally generated, seeded → 必ず同じ解)
+ * ================================================================= */
+function mulberry32(seed) {
+  let s = seed >>> 0;
+  return function () {
+    s = (s + 0x6D2B79F5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function generateSolution(size, density, seed) {
+  const rng = mulberry32(seed);
+  const sol = [];
+  for (let x = 0; x < size; x++) {
+    sol[x] = [];
+    for (let y = 0; y < size; y++) {
+      sol[x][y] = [];
+      for (let z = 0; z < size; z++) {
+        sol[x][y][z] = rng() < density ? 1 : 0;
+      }
+    }
+  }
+  // Ensure at least one block in every projection cell? No - we want hints to include 0s.
+  // Ensure totalBlocks > 0
+  let total = 0;
+  for (let x = 0; x < size; x++)
+    for (let y = 0; y < size; y++)
+      for (let z = 0; z < size; z++)
+        total += sol[x][y][z];
+  if (total === 0) sol[0][0][0] = 1;
+  return sol;
+}
+
+const STAGES = [
+  {
+    name: 'CRYSTAL', subtitle: 'Discover the hidden core', size: 4,
+    density: 0.5, seed: 0xC0FFEE,
+    difficulty: 'normal', difficultyLabel: 'NORMAL'
+  },
+  {
+    name: 'NEBULA', subtitle: 'Interpret the dimensional fog', size: 5,
+    density: 0.55, seed: 0xBADA55,
+    difficulty: 'hard', difficultyLabel: 'HARD'
+  },
+  {
+    name: 'INFINITY', subtitle: 'Master of three dimensions', size: 5,
+    density: 0.62, seed: 0xDEADBEEF,
+    difficulty: 'extreme', difficultyLabel: 'EXTREME'
+  },
+];
+
+/* =================================================================
+ *  Hint computation
+ * ================================================================= */
+// Returns hints for projections:
+//  topY[z][x]   – count along +Y for given (x,z), index row=z, col=x
+//  frontZ[y][x] – count along +Z for given (x,y), index row=(size-1-y), col=x  (y up = row 0)
+//  sideX[y][z]  – count along +X for given (y,z), index row=(size-1-y), col=z
+function computeHints(grid, size) {
+  const topY = []; const frontZ = []; const sideX = [];
+  for (let r = 0; r < size; r++) {
+    topY.push(new Array(size).fill(0));
+    frontZ.push(new Array(size).fill(0));
+    sideX.push(new Array(size).fill(0));
+  }
+  for (let x = 0; x < size; x++) {
+    for (let y = 0; y < size; y++) {
+      for (let z = 0; z < size; z++) {
+        if (grid[x][y][z] === 1) {
+          topY[z][x] += 1;
+          frontZ[size - 1 - y][x] += 1;
+          sideX[size - 1 - y][z] += 1;
+        }
+      }
+    }
+  }
+  return { topY, frontZ, sideX };
+}
+
+function gridFilledCount(grid, size) {
+  let c = 0;
+  for (let x = 0; x < size; x++)
+    for (let y = 0; y < size; y++)
+      for (let z = 0; z < size; z++)
+        if (grid[x][y][z] === 1) c++;
+  return c;
+}
+
+function emptyGrid(size) {
+  const g = [];
+  for (let x = 0; x < size; x++) {
+    g[x] = [];
+    for (let y = 0; y < size; y++) {
+      g[x][y] = new Array(size).fill(0);
+    }
+  }
+  return g;
+}
+
+function deepEqualHints(a, b) {
+  for (let r = 0; r < a.topY.length; r++)
+    for (let c = 0; c < a.topY[r].length; c++)
+      if (a.topY[r][c] !== b.topY[r][c]) return false;
+  for (let r = 0; r < a.frontZ.length; r++)
+    for (let c = 0; c < a.frontZ[r].length; c++)
+      if (a.frontZ[r][c] !== b.frontZ[r][c]) return false;
+  for (let r = 0; r < a.sideX.length; r++)
+    for (let c = 0; c < a.sideX[r].length; c++)
+      if (a.sideX[r][c] !== b.sideX[r][c]) return false;
+  return true;
+}
+
+/* =================================================================
+ *  Global state
+ * ================================================================= */
+const STATE = {
+  screen: 'title',
+  stageIdx: 0,
+  size: 4,
+  solution: null,
+  grid: null,
+  hints: null,        // target hints
+  mode: 'place',      // 'place' | 'mark'
+  axis: 'y',          // 'x' | 'y' | 'z'
+  layer: 0,
+  startTime: 0,
+  moves: 0,
+  history: [],
+  cleared: false,
+};
+
+/* =================================================================
+ *  Title screen mini cube
+ * ================================================================= */
+let titleScene, titleCamera, titleRenderer, titleCube, titleAnim;
+function initTitleCube() {
+  const canvas = document.getElementById('title-canvas');
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  titleScene = new THREE.Scene();
+  titleCamera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
+  titleCamera.position.set(0, 0, 6);
+  titleRenderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  titleRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  titleRenderer.setSize(w, h, false);
+
+  titleScene.add(new THREE.AmbientLight(0x335577, 0.6));
+  const dl = new THREE.DirectionalLight(0xffffff, 0.9);
+  dl.position.set(2, 3, 4);
+  titleScene.add(dl);
+
+  titleCube = new THREE.Group();
+  for (let x = 0; x < 3; x++) {
+    for (let y = 0; y < 3; y++) {
+      for (let z = 0; z < 3; z++) {
+        const r = (x + y * 3 + z * 7) % 5;
+        if (r > 2) continue;
+        const g = new THREE.BoxGeometry(0.85, 0.85, 0.85);
+        const m = new THREE.MeshPhongMaterial({
+          color: 0x44bbff,
+          emissive: 0x114466,
+          emissiveIntensity: 0.6,
+          shininess: 100,
+          transparent: true,
+          opacity: 0.92,
+        });
+        const c = new THREE.Mesh(g, m);
+        c.position.set(x - 1, y - 1, z - 1);
+        titleCube.add(c);
+        const eg = new THREE.EdgesGeometry(g);
+        const em = new THREE.LineBasicMaterial({ color: 0xaaeeff, transparent: true, opacity: 0.6 });
+        const el = new THREE.LineSegments(eg, em);
+        el.position.copy(c.position);
+        titleCube.add(el);
+      }
+    }
+  }
+  titleScene.add(titleCube);
+
+  function loop() {
+    titleCube.rotation.y += 0.008;
+    titleCube.rotation.x += 0.004;
+    titleRenderer.render(titleScene, titleCamera);
+    titleAnim = requestAnimationFrame(loop);
+  }
+  cancelAnimationFrame(titleAnim);
+  loop();
+}
+
+/* =================================================================
+ *  Screen routing
+ * ================================================================= */
+function showScreen(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+  document.getElementById('screen-' + name).classList.remove('hidden');
+  STATE.screen = name;
+  if (name === 'title') initTitleCube();
+  if (name === 'select') buildStageList();
+  if (name === 'game') startTimer();
+  else stopTimer();
+}
+
+/* =================================================================
+ *  Stage select
+ * ================================================================= */
+function buildStageList() {
+  const list = document.getElementById('stage-list');
+  list.innerHTML = '';
+  STAGES.forEach((s, i) => {
+    const sol = generateSolution(s.size, s.density, s.seed);
+    let blocks = 0;
+    for (let x = 0; x < s.size; x++)
+      for (let y = 0; y < s.size; y++)
+        for (let z = 0; z < s.size; z++)
+          blocks += sol[x][y][z];
+    const card = document.createElement('div');
+    card.className = 'stage-card';
+    card.dataset.difficulty = s.difficulty;
+    card.innerHTML = `
+      <div class="stage-num">${String(i + 1).padStart(2, '0')}</div>
+      <div class="stage-info">
+        <div class="stage-name">${s.name}</div>
+        <div class="stage-sub">${s.subtitle}</div>
+        <div class="stage-meta">
+          <span>${s.size}×${s.size}×${s.size}</span>
+          <span>${blocks} BLOCKS</span>
+          <span class="difficulty-tag ${s.difficulty}">${s.difficultyLabel}</span>
+        </div>
+      </div>`;
+    card.addEventListener('click', () => startStage(i));
+    list.appendChild(card);
+  });
+}
+
+/* =================================================================
+ *  Game start / setup
+ * ================================================================= */
+function startStage(idx) {
+  STATE.stageIdx = idx;
+  const def = STAGES[idx];
+  STATE.size = def.size;
+  STATE.solution = generateSolution(def.size, def.density, def.seed);
+  STATE.hints = computeHints(STATE.solution, def.size);
+  STATE.grid = emptyGrid(def.size);
+  STATE.layer = Math.floor(def.size / 2);
+  STATE.axis = 'y';
+  STATE.mode = 'place';
+  STATE.startTime = Date.now();
+  STATE.moves = 0;
+  STATE.history = [];
+  STATE.cleared = false;
+
+  document.getElementById('game-stage-name').textContent = `STAGE ${idx + 1}: ${def.name}`;
+  document.getElementById('overlay-target').textContent = gridFilledCount(STATE.solution, def.size);
+
+  // mode + axis
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === STATE.mode));
+  document.querySelectorAll('.axis-btn').forEach(b => b.classList.toggle('active', b.dataset.axis === STATE.axis));
+
+  syncLayerSlider();
+  renderHints();
+  showScreen('game');
+  setTimeout(initThree, 30);
+}
+
+/* =================================================================
+ *  Hint rendering (DOM)
+ * ================================================================= */
+function renderHints() {
+  const size = STATE.size;
+  const userHints = computeHints(
+    STATE.grid.map(plane => plane.map(row => row.map(v => v === 1 ? 1 : 0))),
+    size
+  );
+  renderHintGrid('hint-top',   STATE.hints.topY,   userHints.topY,   size);
+  renderHintGrid('hint-front', STATE.hints.frontZ, userHints.frontZ, size);
+  renderHintGrid('hint-side',  STATE.hints.sideX,  userHints.sideX,  size);
+}
+
+function renderHintGrid(elId, target, current, size) {
+  const el = document.getElementById(elId);
+  el.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
+  el.style.gridTemplateRows = `repeat(${size}, 1fr)`;
+  if (el.children.length !== size * size) {
+    el.innerHTML = '';
+    for (let i = 0; i < size * size; i++) {
+      const c = document.createElement('div');
+      c.className = 'hint-cell';
+      el.appendChild(c);
+    }
+  }
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      const cell = el.children[r * size + c];
+      const t = target[r][c];
+      const u = current[r][c];
+      cell.textContent = t === 0 ? '·' : t;
+      cell.classList.toggle('zero', t === 0);
+      cell.classList.toggle('satisfied', u === t);
+      cell.classList.toggle('over', u > t);
+    }
+  }
+}
+
+/* =================================================================
+ *  Three.js game scene
+ * ================================================================= */
+let gameRenderer, gameScene, gameCamera;
+let gameBlockMeshes; // [x][y][z] mesh
+let gameMarkerMeshes;
+let gameClickTargets; // for raycasting
+let gameAxesHelper;
+let camTheta = -Math.PI / 4, camPhi = Math.PI / 3, camDist = 0;
+let gameAnim = null;
+
+function initThree() {
+  const container = document.getElementById('three-container');
+  while (container.firstChild) {
+    if (container.firstChild.tagName === 'CANVAS') container.removeChild(container.firstChild);
+    else break;
+  }
+  if (gameAnim) cancelAnimationFrame(gameAnim);
+
+  gameScene = new THREE.Scene();
+  gameScene.background = null;
+
+  const w = container.clientWidth;
+  const h = container.clientHeight;
+  gameCamera = new THREE.PerspectiveCamera(40, w / h, 0.1, 200);
+  camDist = STATE.size * 4.2;
+  updateCameraPos();
+
+  gameRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  gameRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  gameRenderer.setSize(w, h, false);
+  gameRenderer.domElement.style.width = '100%';
+  gameRenderer.domElement.style.height = '100%';
+  container.appendChild(gameRenderer.domElement);
+
+  // Lights
+  gameScene.add(new THREE.AmbientLight(0x4a6a99, 0.65));
+  const dl1 = new THREE.DirectionalLight(0xffffff, 0.85); dl1.position.set(6, 10, 6); gameScene.add(dl1);
+  const dl2 = new THREE.DirectionalLight(0x99ccff, 0.4); dl2.position.set(-5, -2, -3); gameScene.add(dl2);
+
+  buildBoundingFrame();
+  buildBlockMeshes();
+  buildAxisLabels();
+  buildClickTargets();
+  setupInput();
+  updateVisuals();
+
+  function loop() {
+    gameRenderer.render(gameScene, gameCamera);
+    gameAnim = requestAnimationFrame(loop);
+  }
+  loop();
+
+  window.addEventListener('resize', onResize);
+}
+
+function onResize() {
+  if (!gameRenderer) return;
+  const container = document.getElementById('three-container');
+  const w = container.clientWidth, h = container.clientHeight;
+  gameCamera.aspect = w / h;
+  gameCamera.updateProjectionMatrix();
+  gameRenderer.setSize(w, h, false);
+}
+
+function updateCameraPos() {
+  const tx = camDist * Math.sin(camPhi) * Math.cos(camTheta);
+  const ty = camDist * Math.cos(camPhi);
+  const tz = camDist * Math.sin(camPhi) * Math.sin(camTheta);
+  gameCamera.position.set(tx, ty, tz);
+  gameCamera.up.set(0, 1, 0);
+  gameCamera.lookAt(0, 0, 0);
+}
+
+function buildBoundingFrame() {
+  const size = STATE.size;
+  // outer wireframe
+  const g = new THREE.BoxGeometry(size, size, size);
+  const eg = new THREE.EdgesGeometry(g);
+  const m = new THREE.LineBasicMaterial({ color: 0x4499dd, transparent: true, opacity: 0.45 });
+  gameScene.add(new THREE.LineSegments(eg, m));
+
+  // small inner grid lines for orientation (one per cell on the bottom face)
+  const gridMat = new THREE.LineBasicMaterial({ color: 0x224466, transparent: true, opacity: 0.35 });
+  const half = size / 2;
+  for (let i = 1; i < size; i++) {
+    const off = i - half;
+    // bottom XZ-plane lines
+    addLine(gridMat, [-half, -half, off], [ half, -half, off]);
+    addLine(gridMat, [off, -half, -half], [off, -half,  half]);
+  }
+}
+function addLine(mat, a, b) {
+  const geom = new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector3(...a), new THREE.Vector3(...b)
+  ]);
+  gameScene.add(new THREE.Line(geom, mat));
+}
+
+function buildBlockMeshes() {
+  const size = STATE.size;
+  const half = (size - 1) / 2;
+  gameBlockMeshes = [];
+  gameMarkerMeshes = [];
+  const blockGeom = new THREE.BoxGeometry(0.86, 0.86, 0.86);
+  const edgeGeom = new THREE.EdgesGeometry(blockGeom);
+  const markerSize = 0.34;
+  const markerGeom = new THREE.OctahedronGeometry(markerSize, 0);
+
+  for (let x = 0; x < size; x++) {
+    gameBlockMeshes[x] = []; gameMarkerMeshes[x] = [];
+    for (let y = 0; y < size; y++) {
+      gameBlockMeshes[x][y] = []; gameMarkerMeshes[x][y] = [];
+      for (let z = 0; z < size; z++) {
+        const grp = new THREE.Group();
+        grp.position.set(x - half, y - half, z - half);
+        const mat = new THREE.MeshPhongMaterial({
+          color: 0x55ccff,
+          emissive: 0x114466,
+          emissiveIntensity: 0.55,
+          shininess: 90,
+          transparent: true,
+          opacity: 0.95,
+        });
+        const cube = new THREE.Mesh(blockGeom, mat);
+        grp.add(cube);
+        const edgeMat = new THREE.LineBasicMaterial({ color: 0xaaeeff, transparent: true, opacity: 0.7 });
+        const edges = new THREE.LineSegments(edgeGeom, edgeMat);
+        grp.add(edges);
+        grp.visible = false;
+        gameScene.add(grp);
+        gameBlockMeshes[x][y][z] = grp;
+
+        const mmat = new THREE.MeshBasicMaterial({ color: 0xff5577, transparent: true, opacity: 0.75 });
+        const marker = new THREE.Mesh(markerGeom, mmat);
+        marker.position.copy(grp.position);
+        marker.visible = false;
+        gameScene.add(marker);
+        gameMarkerMeshes[x][y][z] = marker;
+      }
+    }
+  }
+}
+
+let axisLabels = [];
+function buildAxisLabels() {
+  // draw small axis indicator: X red, Y green, Z blue arrows from corner
+  axisLabels.forEach(o => gameScene.remove(o));
+  axisLabels = [];
+  const half = STATE.size / 2 + 0.4;
+  const len = 0.9;
+  const colors = { x: 0xff6677, y: 0x77ee99, z: 0x6699ff };
+  function arrow(dir, color) {
+    const a = new THREE.ArrowHelper(dir, new THREE.Vector3(-half, -half, -half), len, color, 0.25, 0.18);
+    gameScene.add(a);
+    axisLabels.push(a);
+  }
+  arrow(new THREE.Vector3(1,0,0), colors.x);
+  arrow(new THREE.Vector3(0,1,0), colors.y);
+  arrow(new THREE.Vector3(0,0,1), colors.z);
+}
+
+function buildClickTargets() {
+  // We rebuild click targets dynamically in updateVisuals since active layer changes.
+  gameClickTargets = [];
+  const size = STATE.size;
+  const half = (size - 1) / 2;
+  const g = new THREE.BoxGeometry(0.97, 0.97, 0.97);
+  const m = new THREE.MeshBasicMaterial({ color: 0x66ccff, transparent: true, opacity: 0, depthWrite: false });
+  for (let x = 0; x < size; x++) {
+    for (let y = 0; y < size; y++) {
+      for (let z = 0; z < size; z++) {
+        const t = new THREE.Mesh(g, m.clone());
+        t.position.set(x - half, y - half, z - half);
+        t.userData = { x, y, z };
+        t.visible = false;
+        gameScene.add(t);
+        gameClickTargets.push(t);
+      }
+    }
+  }
+}
+
+/* =================================================================
+ *  Visual state update
+ * ================================================================= */
+function isActiveLayer(x, y, z) {
+  if (STATE.axis === 'x') return x === STATE.layer;
+  if (STATE.axis === 'y') return y === STATE.layer;
+  return z === STATE.layer;
+}
+function isAtOrBelowLayer(x, y, z) {
+  // (unused currently — could be enabled for stacked-slice view)
+  if (STATE.axis === 'x') return x <= STATE.layer;
+  if (STATE.axis === 'y') return y <= STATE.layer;
+  return z <= STATE.layer;
+}
+
+function updateVisuals() {
+  const size = STATE.size;
+  let filled = 0;
+  for (let x = 0; x < size; x++) {
+    for (let y = 0; y < size; y++) {
+      for (let z = 0; z < size; z++) {
+        const v = STATE.grid[x][y][z];
+        const blk = gameBlockMeshes[x][y][z];
+        const mkr = gameMarkerMeshes[x][y][z];
+        const active = isActiveLayer(x, y, z);
+        if (v === 1) {
+          filled++;
+          blk.visible = true;
+          const cubeMat = blk.children[0].material;
+          const edgeMat = blk.children[1].material;
+          if (active) {
+            cubeMat.color.setHex(0x66ddff);
+            cubeMat.emissive.setHex(0x2288cc);
+            cubeMat.emissiveIntensity = 0.95;
+            cubeMat.opacity = 0.97;
+            edgeMat.opacity = 0.95;
+          } else {
+            cubeMat.color.setHex(0x4499cc);
+            cubeMat.emissive.setHex(0x113355);
+            cubeMat.emissiveIntensity = 0.4;
+            cubeMat.opacity = 0.55;
+            edgeMat.opacity = 0.4;
+          }
+          mkr.visible = false;
+        } else if (v === -1) {
+          blk.visible = false;
+          mkr.visible = true;
+          mkr.material.opacity = active ? 0.85 : 0.25;
+          mkr.material.color.setHex(active ? 0xff6688 : 0x885566);
+        } else {
+          blk.visible = false;
+          mkr.visible = false;
+        }
+      }
+    }
+  }
+  // click target visibility: only active layer
+  for (const t of gameClickTargets) {
+    const u = t.userData;
+    t.visible = isActiveLayer(u.x, u.y, u.z);
+  }
+  document.getElementById('overlay-filled').textContent = filled;
+  document.getElementById('overlay-axis').textContent = STATE.axis.toUpperCase();
+  document.getElementById('overlay-layer').textContent = STATE.layer;
+  document.getElementById('layer-num').textContent = STATE.layer;
+  document.getElementById('layer-max').textContent = STATE.size - 1;
+  // Axis-layer hint highlight
+  highlightLayerInHints();
+}
+
+function highlightLayerInHints() {
+  // Mark the row/column of the slice axis with a subtle border.
+  // For simplicity, no decoration here — the active layer is shown in 3D.
+}
+
+/* =================================================================
+ *  Input: drag-to-rotate, tap-to-edit
+ * ================================================================= */
+function setupInput() {
+  const canvas = gameRenderer.domElement;
+  let pointers = new Map();
+  let lastPos = null;
+  let totalMove = 0;
+  let pinchDist = null;
+
+  canvas.addEventListener('pointerdown', e => {
+    canvas.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 1) {
+      lastPos = { x: e.clientX, y: e.clientY };
+      totalMove = 0;
+    } else if (pointers.size === 2) {
+      const pts = [...pointers.values()];
+      pinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    }
+  });
+
+  canvas.addEventListener('pointermove', e => {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 1 && lastPos) {
+      const dx = e.clientX - lastPos.x, dy = e.clientY - lastPos.y;
+      totalMove += Math.hypot(dx, dy);
+      if (totalMove > 4) {
+        camTheta -= dx * 0.008;
+        camPhi -= dy * 0.008;
+        camPhi = Math.max(0.18, Math.min(Math.PI - 0.18, camPhi));
+        updateCameraPos();
+      }
+      lastPos = { x: e.clientX, y: e.clientY };
+    } else if (pointers.size === 2) {
+      const pts = [...pointers.values()];
+      const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      if (pinchDist) {
+        const scale = pinchDist / d;
+        camDist = Math.max(STATE.size * 1.6, Math.min(STATE.size * 8, camDist * scale));
+        updateCameraPos();
+      }
+      pinchDist = d;
+      totalMove = 999;
+    }
+  });
+
+  function endPointer(e) {
+    if (pointers.has(e.pointerId)) {
+      if (pointers.size === 1 && totalMove < 8) {
+        handleTap(e.clientX, e.clientY);
+      }
+      pointers.delete(e.pointerId);
+    }
+    if (pointers.size < 2) pinchDist = null;
+    if (pointers.size === 0) lastPos = null;
+  }
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    const factor = 1 + (e.deltaY > 0 ? 0.1 : -0.1);
+    camDist = Math.max(STATE.size * 1.6, Math.min(STATE.size * 8, camDist * factor));
+    updateCameraPos();
+  }, { passive: false });
+}
+
+const raycaster = new THREE.Raycaster();
+function handleTap(clientX, clientY) {
+  const rect = gameRenderer.domElement.getBoundingClientRect();
+  const ndc = new THREE.Vector2(
+    ((clientX - rect.left) / rect.width) * 2 - 1,
+    -((clientY - rect.top) / rect.height) * 2 + 1
+  );
+  raycaster.setFromCamera(ndc, gameCamera);
+  const visibles = gameClickTargets.filter(t => t.visible);
+  const hits = raycaster.intersectObjects(visibles, false);
+  if (hits.length === 0) return;
+  const u = hits[0].object.userData;
+  toggleCell(u.x, u.y, u.z);
+}
+
+function toggleCell(x, y, z) {
+  if (STATE.cleared) return;
+  const cur = STATE.grid[x][y][z];
+  let next;
+  if (STATE.mode === 'place') next = cur === 1 ? 0 : 1;
+  else next = cur === -1 ? 0 : -1;
+  if (next === cur) return;
+  STATE.history.push({ x, y, z, prev: cur });
+  STATE.grid[x][y][z] = next;
+  STATE.moves++;
+  updateVisuals();
+  renderHints();
+  checkClear();
+}
+
+/* =================================================================
+ *  Layer / axis / mode controls
+ * ================================================================= */
+function syncLayerSlider() {
+  const slider = document.getElementById('layer-slider');
+  slider.max = STATE.size - 1;
+  slider.value = STATE.layer;
+  document.getElementById('layer-num').textContent = STATE.layer;
+  document.getElementById('layer-max').textContent = STATE.size - 1;
+}
+
+function setupGameControls() {
+  document.querySelectorAll('.mode-btn').forEach(b => {
+    b.addEventListener('click', () => {
+      STATE.mode = b.dataset.mode;
+      document.querySelectorAll('.mode-btn').forEach(x => x.classList.toggle('active', x === b));
+    });
+  });
+  document.querySelectorAll('.axis-btn').forEach(b => {
+    b.addEventListener('click', () => {
+      STATE.axis = b.dataset.axis;
+      STATE.layer = Math.min(STATE.layer, STATE.size - 1);
+      document.querySelectorAll('.axis-btn').forEach(x => x.classList.toggle('active', x === b));
+      syncLayerSlider();
+      updateVisuals();
+    });
+  });
+  document.getElementById('layer-slider').addEventListener('input', e => {
+    STATE.layer = parseInt(e.target.value, 10);
+    document.getElementById('layer-num').textContent = STATE.layer;
+    updateVisuals();
+  });
+  document.getElementById('btn-undo').addEventListener('click', () => {
+    if (STATE.history.length === 0) return;
+    const last = STATE.history.pop();
+    STATE.grid[last.x][last.y][last.z] = last.prev;
+    STATE.moves++;
+    updateVisuals();
+    renderHints();
+  });
+  document.getElementById('btn-reset').addEventListener('click', () => {
+    if (!confirm('盤面をリセットしますか?')) return;
+    STATE.grid = emptyGrid(STATE.size);
+    STATE.history = [];
+    updateVisuals();
+    renderHints();
+  });
+  document.getElementById('btn-solve').addEventListener('click', solveCheat);
+  document.getElementById('btn-hint-one').addEventListener('click', hintOneBlock);
+}
+
+/* =================================================================
+ *  Cheat / hint
+ * ================================================================= */
+function solveCheat() {
+  if (STATE.cleared) return;
+  const size = STATE.size;
+  for (let x = 0; x < size; x++) {
+    for (let y = 0; y < size; y++) {
+      for (let z = 0; z < size; z++) {
+        STATE.grid[x][y][z] = STATE.solution[x][y][z] === 1 ? 1 : -1;
+      }
+    }
+  }
+  STATE.history = [];
+  updateVisuals();
+  renderHints();
+  showToast('⚡ AUTO-SOLVED');
+  STATE.cleared = true;
+  setTimeout(showClear, 800);
+}
+
+function hintOneBlock() {
+  if (STATE.cleared) return;
+  const size = STATE.size;
+  const candidates = [];
+  for (let x = 0; x < size; x++)
+    for (let y = 0; y < size; y++)
+      for (let z = 0; z < size; z++)
+        if (STATE.solution[x][y][z] === 1 && STATE.grid[x][y][z] !== 1)
+          candidates.push({ x, y, z });
+  if (candidates.length === 0) { showToast('NO HINTS LEFT'); return; }
+  const c = candidates[Math.floor(Math.random() * candidates.length)];
+  STATE.history.push({ x: c.x, y: c.y, z: c.z, prev: STATE.grid[c.x][c.y][c.z] });
+  STATE.grid[c.x][c.y][c.z] = 1;
+  // Move slice to that layer for visual feedback
+  if (STATE.axis === 'y') STATE.layer = c.y;
+  else if (STATE.axis === 'x') STATE.layer = c.x;
+  else STATE.layer = c.z;
+  syncLayerSlider();
+  updateVisuals();
+  renderHints();
+  showToast(`💡 HINT (${c.x},${c.y},${c.z})`);
+  checkClear();
+}
+
+let toastTimer = null;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 1200);
+}
+
+/* =================================================================
+ *  Timer
+ * ================================================================= */
+let timerInt = null;
+function startTimer() {
+  stopTimer();
+  timerInt = setInterval(() => {
+    const ms = Date.now() - STATE.startTime;
+    document.getElementById('game-timer').textContent = formatTime(ms);
+  }, 250);
+}
+function stopTimer() { if (timerInt) clearInterval(timerInt); timerInt = null; }
+function formatTime(ms) {
+  const s = Math.floor(ms / 1000);
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}
+
+/* =================================================================
+ *  Clear check
+ * ================================================================= */
+function checkClear() {
+  const userHints = computeHints(
+    STATE.grid.map(plane => plane.map(row => row.map(v => v === 1 ? 1 : 0))),
+    STATE.size
+  );
+  if (deepEqualHints(userHints, STATE.hints)) {
+    STATE.cleared = true;
+    setTimeout(showClear, 320);
+  }
+}
+function showClear() {
+  const ms = Date.now() - STATE.startTime;
+  const def = STAGES[STATE.stageIdx];
+  document.getElementById('clear-time').textContent = formatTime(ms);
+  document.getElementById('clear-moves').textContent = STATE.moves;
+  document.getElementById('clear-blocks').textContent = gridFilledCount(STATE.solution, STATE.size);
+  document.getElementById('clear-sub').textContent = `${def.name} CLEARED`;
+  const hasNext = STATE.stageIdx < STAGES.length - 1;
+  document.getElementById('btn-next').style.display = hasNext ? '' : 'none';
+  showScreen('clear');
+}
+
+/* =================================================================
+ *  Bootstrap
+ * ================================================================= */
+function bindGlobalNav() {
+  document.getElementById('btn-play').addEventListener('click', () => showScreen('select'));
+  document.getElementById('btn-howto').addEventListener('click', () => alert(
+    '◆ HOW TO PLAY\n\n' +
+    '【ヒントの読み方】\n' +
+    '画面上の3つの数字グリッドは、それぞれ TOP / FRONT / SIDE\n' +
+    'から立方体を覗いた時の「直線上のブロック数」です。\n' +
+    '例: TOP の数字「3」= その縦ライン4セルのうち3つにブロック\n\n' +
+    '【操作】\n' +
+    '・PLACE モードでセルをタップ → ブロック設置\n' +
+    '・MARK モードでタップ → 「ここは無し」マーク\n' +
+    '・SLICE Y/X/Z で操作する層を切替\n' +
+    '・LAYER スライダーで層を移動\n' +
+    '・3Dビューはドラッグで回転、ピンチで拡大\n\n' +
+    '【キーボード】\n' +
+    '・Space → ⚡ 自動で解く（チート）\n' +
+    '・H → 💡 ヒント1個開示\n' +
+    '・P / M → モード切替 (Place / Mark)\n' +
+    '・↑ / ↓ → レイヤー上下\n' +
+    '・Esc → ステージ選択へ\n\n' +
+    'すべての数字が緑になればクリア。'
+  ));
+  document.querySelectorAll('[data-back]').forEach(b => {
+    b.addEventListener('click', () => showScreen(b.dataset.back));
+  });
+  document.getElementById('btn-next').addEventListener('click', () => {
+    const next = STATE.stageIdx + 1;
+    if (next < STAGES.length) startStage(next);
+    else showScreen('select');
+  });
+  document.getElementById('btn-menu').addEventListener('click', () => showScreen('select'));
+}
+
+function bindKeyboard() {
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space') {
+      if (STATE.screen === 'game' && !STATE.cleared) {
+        e.preventDefault();
+        solveCheat();
+      } else if (STATE.screen === 'title') {
+        e.preventDefault();
+        showScreen('select');
+      }
+    } else if (e.code === 'KeyH' && STATE.screen === 'game') {
+      hintOneBlock();
+    } else if (e.code === 'KeyP' && STATE.screen === 'game') {
+      STATE.mode = 'place';
+      document.querySelectorAll('.mode-btn').forEach(x => x.classList.toggle('active', x.dataset.mode === 'place'));
+    } else if (e.code === 'KeyM' && STATE.screen === 'game') {
+      STATE.mode = 'mark';
+      document.querySelectorAll('.mode-btn').forEach(x => x.classList.toggle('active', x.dataset.mode === 'mark'));
+    } else if (e.code === 'ArrowUp' && STATE.screen === 'game') {
+      STATE.layer = Math.min(STATE.size - 1, STATE.layer + 1);
+      syncLayerSlider(); updateVisuals();
+    } else if (e.code === 'ArrowDown' && STATE.screen === 'game') {
+      STATE.layer = Math.max(0, STATE.layer - 1);
+      syncLayerSlider(); updateVisuals();
+    } else if (e.code === 'Escape' && STATE.screen === 'game') {
+      showScreen('select');
+    }
+  });
+}
+
+function init() {
+  bindGlobalNav();
+  setupGameControls();
+  bindKeyboard();
+  showScreen('title');
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
