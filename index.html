@@ -196,11 +196,20 @@
     font-size: 10px; font-weight: 700;
     aspect-ratio: 1;
     display: flex; align-items: center; justify-content: center;
-    transition: background 0.15s;
+    transition: all 0.15s;
+    cursor: pointer;
   }
+  .hint-cell:active { transform: scale(0.92); }
   .hint-cell.zero { color: #557799; }
   .hint-cell.satisfied { background: rgba(60, 200, 120, 0.55); color: #f0fff0; }
   .hint-cell.over { background: rgba(240, 80, 100, 0.6); color: #fff0f0; animation: cellShake 0.2s; }
+  .hint-cell.selected {
+    background: linear-gradient(180deg, #ffe060, #ffa820) !important;
+    color: #1a0e00 !important;
+    box-shadow: 0 0 14px rgba(255, 210, 90, 0.95);
+    font-weight: 900;
+    transform: scale(1.05);
+  }
   @keyframes cellShake {
     0%, 100% { transform: translateX(0); }
     33% { transform: translateX(-1px); }
@@ -443,8 +452,8 @@
       <div class="timer" id="game-timer">00:00</div>
     </div>
     <div class="help-banner">
-      数字 = その向きから見たときの<b>直線上のブロック数</b>。<br>
-      タップで設置／PCは<b>Spaceキー</b>または下の<b>SOLVE</b>で自動クリア。
+      下の<b>数字ヒントをタップ</b>すると、3D空間内のどの線がそのヒントに対応するか<b>光って見えます</b>。<br>
+      数字 = その線4セルのうちブロックがある個数。3グリッド全部緑になればクリア。
     </div>
     <div class="hints-row">
       <div class="hint-block">
@@ -748,6 +757,8 @@ function buildStageList() {
  *  Game start / setup
  * ================================================================= */
 function startStage(idx) {
+  selectedHint = null;
+  highlightGroup = null;
   STATE.stageIdx = idx;
   const def = STAGES[idx];
   STATE.size = def.size;
@@ -784,20 +795,32 @@ function renderHints() {
     STATE.grid.map(plane => plane.map(row => row.map(v => v === 1 ? 1 : 0))),
     size
   );
-  renderHintGrid('hint-top',   STATE.hints.topY,   userHints.topY,   size);
-  renderHintGrid('hint-front', STATE.hints.frontZ, userHints.frontZ, size);
-  renderHintGrid('hint-side',  STATE.hints.sideX,  userHints.sideX,  size);
+  renderHintGrid('hint-top',   STATE.hints.topY,   userHints.topY,   size, 'top');
+  renderHintGrid('hint-front', STATE.hints.frontZ, userHints.frontZ, size, 'front');
+  renderHintGrid('hint-side',  STATE.hints.sideX,  userHints.sideX,  size, 'side');
+  // 選択中ヒントがある場合、選択クラスを再付与
+  if (selectedHint) {
+    const sel = document.querySelector(
+      `#hint-${selectedHint.view} .hint-cell[data-r="${selectedHint.r}"][data-c="${selectedHint.c}"]`
+    );
+    if (sel) sel.classList.add('selected');
+  }
 }
 
-function renderHintGrid(elId, target, current, size) {
+function renderHintGrid(elId, target, current, size, viewName) {
   const el = document.getElementById(elId);
   el.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
   el.style.gridTemplateRows = `repeat(${size}, 1fr)`;
-  if (el.children.length !== size * size) {
+  if (el.children.length !== size * size || el._view !== viewName) {
     el.innerHTML = '';
+    el._view = viewName;
     for (let i = 0; i < size * size; i++) {
       const c = document.createElement('div');
       c.className = 'hint-cell';
+      c.dataset.view = viewName;
+      c.dataset.r = Math.floor(i / size);
+      c.dataset.c = i % size;
+      c.addEventListener('click', onHintCellTap);
       el.appendChild(c);
     }
   }
@@ -812,6 +835,95 @@ function renderHintGrid(elId, target, current, size) {
       cell.classList.toggle('over', u > t);
     }
   }
+}
+
+/* =================================================================
+ *  Hint highlight (tap a hint cell → light up the 3D line it represents)
+ * ================================================================= */
+let selectedHint = null;       // { view, r, c } or null
+let highlightGroup = null;     // THREE.Group
+
+function cellsForHint(view, r, c) {
+  const size = STATE.size;
+  const cells = [];
+  if (view === 'top') {
+    // TOP: row=z, col=x ; 縦線 = y方向
+    for (let y = 0; y < size; y++) cells.push({ x: c, y, z: r });
+  } else if (view === 'front') {
+    // FRONT: row=(size-1-y), col=x ; 奥行 = z方向
+    const y = size - 1 - r;
+    for (let z = 0; z < size; z++) cells.push({ x: c, y, z });
+  } else if (view === 'side') {
+    // SIDE: row=(size-1-y), col=z ; 横 = x方向
+    const y = size - 1 - r;
+    for (let x = 0; x < size; x++) cells.push({ x, y, z: c });
+  }
+  return cells;
+}
+
+function onHintCellTap(e) {
+  const cell = e.currentTarget;
+  const v = cell.dataset.view;
+  const r = parseInt(cell.dataset.r, 10);
+  const c = parseInt(cell.dataset.c, 10);
+  // re-tap to clear
+  if (selectedHint && selectedHint.view === v && selectedHint.r === r && selectedHint.c === c) {
+    clearHintHighlight();
+    return;
+  }
+  selectedHint = { view: v, r, c };
+  document.querySelectorAll('.hint-cell.selected').forEach(x => x.classList.remove('selected'));
+  cell.classList.add('selected');
+  highlightLine(cellsForHint(v, r, c), v);
+}
+
+function clearHintHighlight() {
+  selectedHint = null;
+  document.querySelectorAll('.hint-cell.selected').forEach(x => x.classList.remove('selected'));
+  if (highlightGroup) {
+    gameScene.remove(highlightGroup);
+    highlightGroup.traverse(o => {
+      if (o.geometry) o.geometry.dispose();
+      if (o.material) o.material.dispose();
+    });
+    highlightGroup = null;
+  }
+}
+
+function highlightLine(cells, viewName) {
+  if (highlightGroup) {
+    gameScene.remove(highlightGroup);
+    highlightGroup.traverse(o => {
+      if (o.geometry) o.geometry.dispose();
+      if (o.material) o.material.dispose();
+    });
+  }
+  const group = new THREE.Group();
+  const size = STATE.size;
+  const half = (size - 1) / 2;
+  const cellGeom = new THREE.BoxGeometry(1.02, 1.02, 1.02);
+  const edgeGeom = new THREE.EdgesGeometry(cellGeom);
+
+  for (const { x, y, z } of cells) {
+    const mat = new THREE.LineBasicMaterial({ color: 0xffd040, transparent: true, opacity: 1.0 });
+    const ls = new THREE.LineSegments(edgeGeom.clone(), mat);
+    ls.position.set(x - half, y - half, z - half);
+    group.add(ls);
+    // ふわっと光る半透明ボックス
+    const ghostMat = new THREE.MeshBasicMaterial({ color: 0xffd040, transparent: true, opacity: 0.12, depthWrite: false });
+    const ghost = new THREE.Mesh(cellGeom.clone(), ghostMat);
+    ghost.position.set(x - half, y - half, z - half);
+    group.add(ghost);
+  }
+  // 中心線 (4セルを貫く矢印的なライン)
+  if (cells.length >= 2) {
+    const points = cells.map(c => new THREE.Vector3(c.x - half, c.y - half, c.z - half));
+    const lg = new THREE.BufferGeometry().setFromPoints(points);
+    const lm = new THREE.LineBasicMaterial({ color: 0xfff0a0, transparent: true, opacity: 0.85 });
+    group.add(new THREE.Line(lg, lm));
+  }
+  gameScene.add(group);
+  highlightGroup = group;
 }
 
 /* =================================================================
@@ -1324,24 +1436,25 @@ function showClear() {
 function bindGlobalNav() {
   document.getElementById('btn-play').addEventListener('click', () => showScreen('select'));
   document.getElementById('btn-howto').addEventListener('click', () => alert(
-    '◆ HOW TO PLAY\n\n' +
-    '【ヒントの読み方】\n' +
-    '画面上の3つの数字グリッドは、それぞれ TOP / FRONT / SIDE\n' +
-    'から立方体を覗いた時の「直線上のブロック数」です。\n' +
-    '例: TOP の数字「3」= その縦ライン4セルのうち3つにブロック\n\n' +
-    '【操作】\n' +
-    '・PLACE モードでセルをタップ → ブロック設置\n' +
-    '・MARK モードでタップ → 「ここは無し」マーク\n' +
-    '・SLICE Y/X/Z で操作する層を切替\n' +
-    '・LAYER スライダーで層を移動\n' +
-    '・3Dビューはドラッグで回転、ピンチで拡大\n\n' +
-    '【キーボード】\n' +
-    '・Space → ⚡ 自動で解く（チート）\n' +
-    '・H → 💡 ヒント1個開示\n' +
-    '・P / M → モード切替 (Place / Mark)\n' +
-    '・↑ / ↓ → レイヤー上下\n' +
-    '・Esc → ステージ選択へ\n\n' +
-    'すべての数字が緑になればクリア。'
+    '◆ ゲームの本質\n' +
+    '立方体の中に隠された「ブロック構造」を、レントゲン写真3枚から復元するゲーム。\n\n' +
+    '◆ 数字の意味\n' +
+    '画面上のグリッドは、立方体を 上 / 正面 / 真横 から透視した3枚のレントゲン。\n' +
+    '各セルの数字 = その方向の直線4セル中、ブロックがある個数。\n\n' +
+    '例) TOPビューの (左から3列目, 上から1行目) に「2」\n' +
+    '→ 立方体の対応する縦ライン4セルのうち、ちょうど2セルにブロックがある。\n\n' +
+    '◆ 仕組みを目で見る\n' +
+    'ヒント数字をタップすると、その数字が示す3Dの直線が黄色く光る。\n' +
+    '「あぁ、この4個の中に2個ね」と確認して、PLACEモードで配置していく。\n\n' +
+    '◆ 推理のコツ\n' +
+    '・数字 0 → そのライン4セル全部 空 (MARKで埋める)\n' +
+    '・数字 4 (size最大値) → そのライン4セル全部 ブロック\n' +
+    '・3つのレントゲンが交差する場所から確定情報を集めて絞り込む\n\n' +
+    '◆ クリア条件\n' +
+    '3グリッドの全数字が緑色 (= 配置とヒントが完全一致) になればクリア。\n\n' +
+    '◆ 困ったら\n' +
+    'Space / SOLVE → 自動クリア\n' +
+    'H / HINT → 正解1個だけ開示'
   ));
   document.querySelectorAll('[data-back]').forEach(b => {
     b.addEventListener('click', () => showScreen(b.dataset.back));
